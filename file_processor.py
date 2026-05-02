@@ -8,6 +8,10 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
+import matplotlib.font_manager as fm
+
+plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'SimSun', 'KaiTi', 'Arial Unicode MS']
+plt.rcParams['axes.unicode_minus'] = False
 
 class FileProcessorApp:
     def __init__(self, root):
@@ -222,50 +226,62 @@ class FileProcessorApp:
         
         rename_window = tk.Toplevel(self.root)
         rename_window.title("批量重命名")
-        rename_window.geometry("500x400")
-        rename_window.resizable(False, False)
+        rename_window.geometry("550x500")
+        rename_window.minsize(550, 500)
+        rename_window.resizable(True, True)
         
-        ttk.Label(rename_window, text="重命名模式", font=("Arial", 12, "bold")).pack(pady=10)
+        main_frame = ttk.Frame(rename_window, padding=10)
+        main_frame.pack(fill=tk.BOTH, expand=True)
         
-        mode_frame = ttk.LabelFrame(rename_window, text="选择模式", padding=10)
-        mode_frame.pack(fill=tk.X, padx=20, pady=5)
+        ttk.Label(main_frame, text="批量重命名设置", font=("Arial", 14, "bold")).pack(pady=(0, 10))
+        
+        mode_frame = ttk.LabelFrame(main_frame, text="选择重命名模式", padding=10)
+        mode_frame.pack(fill=tk.X, pady=5)
         
         self.rename_mode = tk.StringVar(value="prefix")
         
-        ttk.Radiobutton(mode_frame, text="添加前缀", variable=self.rename_mode, value="prefix").pack(anchor=tk.W, pady=2)
-        ttk.Radiobutton(mode_frame, text="添加后缀", variable=self.rename_mode, value="suffix").pack(anchor=tk.W, pady=2)
-        ttk.Radiobutton(mode_frame, text="替换文本", variable=self.rename_mode, value="replace").pack(anchor=tk.W, pady=2)
-        ttk.Radiobutton(mode_frame, text="序列编号", variable=self.rename_mode, value="sequence").pack(anchor=tk.W, pady=2)
+        mode_row1 = ttk.Frame(mode_frame)
+        mode_row1.pack(fill=tk.X, pady=2)
+        ttk.Radiobutton(mode_row1, text="添加前缀", variable=self.rename_mode, value="prefix").pack(side=tk.LEFT, padx=10)
+        ttk.Radiobutton(mode_row1, text="添加后缀", variable=self.rename_mode, value="suffix").pack(side=tk.LEFT, padx=10)
         
-        param_frame = ttk.LabelFrame(rename_window, text="参数设置", padding=10)
-        param_frame.pack(fill=tk.X, padx=20, pady=5)
+        mode_row2 = ttk.Frame(mode_frame)
+        mode_row2.pack(fill=tk.X, pady=2)
+        ttk.Radiobutton(mode_row2, text="替换文本", variable=self.rename_mode, value="replace").pack(side=tk.LEFT, padx=10)
+        ttk.Radiobutton(mode_row2, text="序列编号", variable=self.rename_mode, value="sequence").pack(side=tk.LEFT, padx=10)
         
-        ttk.Label(param_frame, text="前缀/新名称:").grid(row=0, column=0, sticky=tk.W, pady=5)
-        self.prefix_entry = ttk.Entry(param_frame, width=40)
-        self.prefix_entry.grid(row=0, column=1, pady=5)
+        param_frame = ttk.LabelFrame(main_frame, text="参数设置", padding=10)
+        param_frame.pack(fill=tk.X, pady=5)
         
-        ttk.Label(param_frame, text="查找文本:").grid(row=1, column=0, sticky=tk.W, pady=5)
-        self.find_entry = ttk.Entry(param_frame, width=40)
-        self.find_entry.grid(row=1, column=1, pady=5)
+        ttk.Label(param_frame, text="前缀/新名称:").grid(row=0, column=0, sticky=tk.W, pady=5, padx=5)
+        self.prefix_entry = ttk.Entry(param_frame, width=35)
+        self.prefix_entry.grid(row=0, column=1, pady=5, padx=5)
         
-        ttk.Label(param_frame, text="替换为:").grid(row=2, column=0, sticky=tk.W, pady=5)
-        self.replace_entry = ttk.Entry(param_frame, width=40)
-        self.replace_entry.grid(row=2, column=1, pady=5)
+        ttk.Label(param_frame, text="查找文本:").grid(row=1, column=0, sticky=tk.W, pady=5, padx=5)
+        self.find_entry = ttk.Entry(param_frame, width=35)
+        self.find_entry.grid(row=1, column=1, pady=5, padx=5)
         
-        ttk.Label(param_frame, text="起始编号:").grid(row=3, column=0, sticky=tk.W, pady=5)
+        ttk.Label(param_frame, text="替换为:").grid(row=2, column=0, sticky=tk.W, pady=5, padx=5)
+        self.replace_entry = ttk.Entry(param_frame, width=35)
+        self.replace_entry.grid(row=2, column=1, pady=5, padx=5)
+        
+        ttk.Label(param_frame, text="起始编号:").grid(row=3, column=0, sticky=tk.W, pady=5, padx=5)
         self.start_num = ttk.Spinbox(param_frame, from_=1, to=10000, width=10)
-        self.start_num.grid(row=3, column=1, sticky=tk.W, pady=5)
+        self.start_num.grid(row=3, column=1, sticky=tk.W, pady=5, padx=5)
         
-        ttk.Label(param_frame, text="编号位数:").grid(row=4, column=0, sticky=tk.W, pady=5)
+        ttk.Label(param_frame, text="编号位数:").grid(row=4, column=0, sticky=tk.W, pady=5, padx=5)
         self.num_digits = ttk.Spinbox(param_frame, from_=1, to=10, width=10)
-        self.num_digits.grid(row=4, column=1, sticky=tk.W, pady=5)
+        self.num_digits.grid(row=4, column=1, sticky=tk.W, pady=5, padx=5)
         
-        button_frame = ttk.Frame(rename_window)
-        button_frame.pack(pady=20)
+        button_frame = ttk.Frame(main_frame)
+        button_frame.pack(fill=tk.X, pady=20)
         
-        ttk.Button(button_frame, text="预览", command=self.preview_rename).pack(side=tk.LEFT, padx=10)
-        ttk.Button(button_frame, text="执行重命名", command=lambda: self.execute_rename(rename_window)).pack(side=tk.LEFT, padx=10)
-        ttk.Button(button_frame, text="取消", command=rename_window.destroy).pack(side=tk.LEFT, padx=10)
+        ttk.Button(button_frame, text="🔍 预览效果", command=self.preview_rename).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
+        ttk.Button(button_frame, text="✅ 执行重命名", command=lambda: self.execute_rename(rename_window)).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
+        ttk.Button(button_frame, text="❌ 取消", command=rename_window.destroy).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
+        
+        info_label = ttk.Label(main_frame, text=f"当前共 {len(self.current_files)} 个文件待处理", foreground="gray")
+        info_label.pack(pady=5)
     
     def preview_rename(self):
         preview_window = tk.Toplevel(self.root)
