@@ -220,20 +220,51 @@ class FileProcessorApp:
         messagebox.showinfo("删除完成", f"成功删除 {success_count} 个文件\n失败 {fail_count} 个文件")
     
     def rename_files(self):
-        if not self.current_files:
-            messagebox.showwarning("警告", "请先添加文件")
-            return
+        selected_files = self.get_selected_files()
+        
+        if not selected_files:
+            if not self.current_files:
+                messagebox.showwarning("警告", "请先添加文件，然后选中要重命名的文件")
+                return
+            else:
+                if not messagebox.askyesno("确认", "未选中任何文件，是否对所有已添加的文件进行重命名？"):
+                    return
+                selected_files = self.current_files.copy()
+        
+        self.rename_target_files = selected_files
         
         rename_window = tk.Toplevel(self.root)
         rename_window.title("批量重命名")
-        rename_window.geometry("550x500")
-        rename_window.minsize(550, 500)
+        rename_window.geometry("620x620")
+        rename_window.minsize(620, 620)
         rename_window.resizable(True, True)
         
-        main_frame = ttk.Frame(rename_window, padding=10)
+        rename_window.transient(self.root)
+        rename_window.grab_set()
+        
+        main_frame = ttk.Frame(rename_window, padding=15)
         main_frame.pack(fill=tk.BOTH, expand=True)
         
-        ttk.Label(main_frame, text="批量重命名设置", font=("Arial", 14, "bold")).pack(pady=(0, 10))
+        title_label = ttk.Label(main_frame, text="批量重命名设置", font=("Arial", 14, "bold"))
+        title_label.pack(pady=(0, 5))
+        
+        info_label = ttk.Label(main_frame, text=f"📁 已选择 {len(selected_files)} 个文件进行重命名", 
+                                foreground="blue", font=("Arial", 10))
+        info_label.pack(pady=(0, 10))
+        
+        file_list_frame = ttk.LabelFrame(main_frame, text="选中的文件（前10个）", padding=10)
+        file_list_frame.pack(fill=tk.X, pady=5)
+        
+        file_listbox = tk.Listbox(file_list_frame, height=4, width=70)
+        file_listbox.pack(fill=tk.X)
+        
+        for i, file_path in enumerate(selected_files[:10]):
+            file_listbox.insert(tk.END, f"{i+1}. {os.path.basename(file_path)}")
+        
+        if len(selected_files) > 10:
+            more_label = ttk.Label(file_list_frame, text=f"... 还有 {len(selected_files) - 10} 个文件", 
+                                    foreground="gray")
+            more_label.pack(anchor=tk.W)
         
         mode_frame = ttk.LabelFrame(main_frame, text="选择重命名模式", padding=10)
         mode_frame.pack(fill=tk.X, pady=5)
@@ -241,108 +272,117 @@ class FileProcessorApp:
         self.rename_mode = tk.StringVar(value="prefix")
         
         mode_row1 = ttk.Frame(mode_frame)
-        mode_row1.pack(fill=tk.X, pady=2)
-        ttk.Radiobutton(mode_row1, text="添加前缀", variable=self.rename_mode, value="prefix").pack(side=tk.LEFT, padx=10)
-        ttk.Radiobutton(mode_row1, text="添加后缀", variable=self.rename_mode, value="suffix").pack(side=tk.LEFT, padx=10)
+        mode_row1.pack(fill=tk.X, pady=3)
+        ttk.Radiobutton(mode_row1, text="添加前缀", variable=self.rename_mode, value="prefix").pack(side=tk.LEFT, padx=15)
+        ttk.Radiobutton(mode_row1, text="添加后缀", variable=self.rename_mode, value="suffix").pack(side=tk.LEFT, padx=15)
         
         mode_row2 = ttk.Frame(mode_frame)
-        mode_row2.pack(fill=tk.X, pady=2)
-        ttk.Radiobutton(mode_row2, text="替换文本", variable=self.rename_mode, value="replace").pack(side=tk.LEFT, padx=10)
-        ttk.Radiobutton(mode_row2, text="序列编号", variable=self.rename_mode, value="sequence").pack(side=tk.LEFT, padx=10)
+        mode_row2.pack(fill=tk.X, pady=3)
+        ttk.Radiobutton(mode_row2, text="替换文本", variable=self.rename_mode, value="replace").pack(side=tk.LEFT, padx=15)
+        ttk.Radiobutton(mode_row2, text="序列编号", variable=self.rename_mode, value="sequence").pack(side=tk.LEFT, padx=15)
         
         param_frame = ttk.LabelFrame(main_frame, text="参数设置", padding=10)
         param_frame.pack(fill=tk.X, pady=5)
         
         ttk.Label(param_frame, text="前缀/新名称:").grid(row=0, column=0, sticky=tk.W, pady=5, padx=5)
-        self.prefix_entry = ttk.Entry(param_frame, width=35)
+        self.prefix_entry = ttk.Entry(param_frame, width=38)
         self.prefix_entry.grid(row=0, column=1, pady=5, padx=5)
+        self.prefix_entry.insert(0, "new_")
         
         ttk.Label(param_frame, text="查找文本:").grid(row=1, column=0, sticky=tk.W, pady=5, padx=5)
-        self.find_entry = ttk.Entry(param_frame, width=35)
+        self.find_entry = ttk.Entry(param_frame, width=38)
         self.find_entry.grid(row=1, column=1, pady=5, padx=5)
         
         ttk.Label(param_frame, text="替换为:").grid(row=2, column=0, sticky=tk.W, pady=5, padx=5)
-        self.replace_entry = ttk.Entry(param_frame, width=35)
+        self.replace_entry = ttk.Entry(param_frame, width=38)
         self.replace_entry.grid(row=2, column=1, pady=5, padx=5)
         
-        ttk.Label(param_frame, text="起始编号:").grid(row=3, column=0, sticky=tk.W, pady=5, padx=5)
-        self.start_num = ttk.Spinbox(param_frame, from_=1, to=10000, width=10)
-        self.start_num.grid(row=3, column=1, sticky=tk.W, pady=5, padx=5)
+        num_frame = ttk.Frame(param_frame)
+        num_frame.grid(row=3, column=0, columnspan=2, sticky=tk.W, pady=5)
         
-        ttk.Label(param_frame, text="编号位数:").grid(row=4, column=0, sticky=tk.W, pady=5, padx=5)
-        self.num_digits = ttk.Spinbox(param_frame, from_=1, to=10, width=10)
-        self.num_digits.grid(row=4, column=1, sticky=tk.W, pady=5, padx=5)
+        ttk.Label(num_frame, text="起始编号:").pack(side=tk.LEFT, padx=5)
+        self.start_num = ttk.Spinbox(num_frame, from_=1, to=10000, width=8)
+        self.start_num.pack(side=tk.LEFT, padx=5)
+        self.start_num.set(1)
+        
+        ttk.Label(num_frame, text="编号位数:").pack(side=tk.LEFT, padx=(20, 5))
+        self.num_digits = ttk.Spinbox(num_frame, from_=1, to=10, width=8)
+        self.num_digits.pack(side=tk.LEFT, padx=5)
+        self.num_digits.set(3)
+        
+        button_separator = ttk.Separator(main_frame, orient=tk.HORIZONTAL)
+        button_separator.pack(fill=tk.X, pady=10)
         
         button_frame = ttk.Frame(main_frame)
-        button_frame.pack(fill=tk.X, pady=20)
+        button_frame.pack(fill=tk.X, pady=10)
         
-        ttk.Button(button_frame, text="🔍 预览效果", command=self.preview_rename).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
-        ttk.Button(button_frame, text="✅ 执行重命名", command=lambda: self.execute_rename(rename_window)).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
-        ttk.Button(button_frame, text="❌ 取消", command=rename_window.destroy).pack(side=tk.LEFT, padx=10, expand=True, fill=tk.X)
+        btn_preview = ttk.Button(button_frame, text="🔍 预览效果", 
+                                  command=lambda: self.preview_rename(rename_window))
+        btn_preview.pack(side=tk.LEFT, padx=5, expand=True, fill=tk.X)
         
-        info_label = ttk.Label(main_frame, text=f"当前共 {len(self.current_files)} 个文件待处理", foreground="gray")
-        info_label.pack(pady=5)
+        btn_execute = ttk.Button(button_frame, text="✅ 执行重命名", 
+                                  command=lambda: self.execute_rename(rename_window))
+        btn_execute.pack(side=tk.LEFT, padx=5, expand=True, fill=tk.X)
+        
+        btn_cancel = ttk.Button(button_frame, text="❌ 取消", 
+                                 command=rename_window.destroy)
+        btn_cancel.pack(side=tk.LEFT, padx=5, expand=True, fill=tk.X)
+        
+        bottom_frame = ttk.Frame(main_frame)
+        bottom_frame.pack(fill=tk.X, pady=10)
+        
+        tip_label = ttk.Label(bottom_frame, text="💡 提示：在主界面选中文件后点击'批量重命名'，可仅对选中文件操作", 
+                               foreground="gray", font=("Arial", 9))
+        tip_label.pack()
     
-    def preview_rename(self):
-        preview_window = tk.Toplevel(self.root)
-        preview_window.title("重命名预览")
-        preview_window.geometry("600x400")
+    def preview_rename(self, parent_window):
+        if not hasattr(self, 'rename_target_files') or not self.rename_target_files:
+            messagebox.showwarning("警告", "没有需要重命名的文件")
+            return
         
-        columns = ("原文件名", "新文件名")
-        tree = ttk.Treeview(preview_window, columns=columns, show="headings")
-        tree.heading("原文件名", text="原文件名")
-        tree.heading("新文件名", text="新文件名")
-        tree.column("原文件名", width=280)
-        tree.column("新文件名", width=280)
-        
-        scrollbar = ttk.Scrollbar(preview_window, orient=tk.VERTICAL, command=tree.yview)
-        tree.configure(yscrollcommand=scrollbar.set)
-        
-        tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        
-        mode = self.rename_mode.get()
-        prefix = self.prefix_entry.get()
-        find_text = self.find_entry.get()
-        replace_text = self.replace_entry.get()
-        start_num = int(self.start_num.get())
-        num_digits = int(self.num_digits.get())
-        
-        for i, file_path in enumerate(self.current_files):
-            old_name = os.path.basename(file_path)
-            name, ext = os.path.splitext(old_name)
+        try:
+            mode = self.rename_mode.get()
+            prefix = self.prefix_entry.get()
+            find_text = self.find_entry.get()
+            replace_text = self.replace_entry.get()
             
-            if mode == "prefix":
-                new_name = prefix + name + ext
-            elif mode == "suffix":
-                new_name = name + prefix + ext
-            elif mode == "replace":
-                if find_text:
-                    new_name = name.replace(find_text, replace_text) + ext
-                else:
-                    new_name = old_name
-            elif mode == "sequence":
-                seq_num = str(start_num + i).zfill(num_digits)
-                new_name = prefix + seq_num + ext
-            else:
-                new_name = old_name
-            
-            tree.insert("", tk.END, values=(old_name, new_name))
-    
-    def execute_rename(self, window):
-        mode = self.rename_mode.get()
-        prefix = self.prefix_entry.get()
-        find_text = self.find_entry.get()
-        replace_text = self.replace_entry.get()
-        start_num = int(self.start_num.get())
-        num_digits = int(self.num_digits.get())
-        
-        success_count = 0
-        fail_count = 0
-        
-        for i, file_path in enumerate(self.current_files):
             try:
-                dir_name = os.path.dirname(file_path)
+                start_num = int(self.start_num.get())
+            except:
+                start_num = 1
+            
+            try:
+                num_digits = int(self.num_digits.get())
+            except:
+                num_digits = 3
+            
+            preview_window = tk.Toplevel(parent_window)
+            preview_window.title("重命名预览")
+            preview_window.geometry("650x450")
+            preview_window.minsize(600, 400)
+            preview_window.transient(parent_window)
+            
+            ttk.Label(preview_window, text="重命名预览（原文件名 -> 新文件名）", 
+                     font=("Arial", 11, "bold")).pack(pady=10)
+            
+            columns = ("序号", "原文件名", "新文件名")
+            tree = ttk.Treeview(preview_window, columns=columns, show="headings")
+            tree.heading("序号", text="序号")
+            tree.heading("原文件名", text="原文件名")
+            tree.heading("新文件名", text="新文件名")
+            tree.column("序号", width=50, anchor=tk.CENTER)
+            tree.column("原文件名", width=280)
+            tree.column("新文件名", width=280)
+            
+            scrollbar_y = ttk.Scrollbar(preview_window, orient=tk.VERTICAL, command=tree.yview)
+            scrollbar_x = ttk.Scrollbar(preview_window, orient=tk.HORIZONTAL, command=tree.xview)
+            tree.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
+            
+            tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=10, pady=(0, 10))
+            scrollbar_y.pack(side=tk.RIGHT, fill=tk.Y)
+            scrollbar_x.pack(side=tk.BOTTOM, fill=tk.X, padx=10)
+            
+            for i, file_path in enumerate(self.rename_target_files):
                 old_name = os.path.basename(file_path)
                 name, ext = os.path.splitext(old_name)
                 
@@ -354,40 +394,134 @@ class FileProcessorApp:
                     if find_text:
                         new_name = name.replace(find_text, replace_text) + ext
                     else:
-                        continue
+                        new_name = old_name
                 elif mode == "sequence":
                     seq_num = str(start_num + i).zfill(num_digits)
                     new_name = prefix + seq_num + ext
                 else:
-                    continue
+                    new_name = old_name
                 
-                new_path = os.path.join(dir_name, new_name)
-                
-                if os.path.exists(new_path):
-                    self.log(f"重命名失败: 目标文件已存在 {new_path}")
+                tree.insert("", tk.END, values=(i+1, old_name, new_name))
+            
+            btn_frame = ttk.Frame(preview_window)
+            btn_frame.pack(fill=tk.X, padx=10, pady=10)
+            
+            ttk.Button(btn_frame, text="关闭", command=preview_window.destroy).pack(side=tk.RIGHT, padx=10)
+            
+            self.log(f"已生成重命名预览，共 {len(self.rename_target_files)} 个文件")
+            
+        except Exception as e:
+            self.log(f"预览失败: {str(e)}")
+            messagebox.showerror("错误", f"预览失败: {str(e)}")
+    
+    def execute_rename(self, window):
+        if not hasattr(self, 'rename_target_files') or not self.rename_target_files:
+            messagebox.showwarning("警告", "没有需要重命名的文件")
+            return
+        
+        try:
+            mode = self.rename_mode.get()
+            prefix = self.prefix_entry.get()
+            find_text = self.find_entry.get()
+            replace_text = self.replace_entry.get()
+            
+            try:
+                start_num = int(self.start_num.get())
+            except:
+                start_num = 1
+            
+            try:
+                num_digits = int(self.num_digits.get())
+            except:
+                num_digits = 3
+            
+            if mode == "replace" and not find_text:
+                messagebox.showwarning("警告", "替换文本模式需要输入'查找文本'")
+                return
+            
+            if not messagebox.askyesno("确认重命名", 
+                f"确定要重命名选中的 {len(self.rename_target_files)} 个文件吗？\n\n此操作不可撤销！"):
+                return
+            
+            success_count = 0
+            fail_count = 0
+            renamed_mapping = {}
+            
+            temp_files = self.rename_target_files.copy()
+            
+            for i, file_path in enumerate(temp_files):
+                try:
+                    if not os.path.exists(file_path):
+                        self.log(f"文件不存在: {file_path}")
+                        fail_count += 1
+                        continue
+                    
+                    dir_name = os.path.dirname(file_path)
+                    old_name = os.path.basename(file_path)
+                    name, ext = os.path.splitext(old_name)
+                    
+                    if mode == "prefix":
+                        new_name = prefix + name + ext
+                    elif mode == "suffix":
+                        new_name = name + prefix + ext
+                    elif mode == "replace":
+                        new_name = name.replace(find_text, replace_text) + ext
+                    elif mode == "sequence":
+                        seq_num = str(start_num + i).zfill(num_digits)
+                        new_name = prefix + seq_num + ext
+                    else:
+                        continue
+                    
+                    if old_name == new_name:
+                        self.log(f"文件名未改变，跳过: {old_name}")
+                        continue
+                    
+                    new_path = os.path.join(dir_name, new_name)
+                    
+                    if os.path.exists(new_path):
+                        self.log(f"重命名失败: 目标文件已存在 {new_path}")
+                        fail_count += 1
+                        continue
+                    
+                    os.rename(file_path, new_path)
+                    self.log(f"✅ 已重命名: {old_name} -> {new_name}")
+                    
+                    renamed_mapping[file_path] = new_path
+                    success_count += 1
+                    
+                except Exception as e:
+                    self.log(f"❌ 重命名失败: {file_path}, 错误: {str(e)}")
                     fail_count += 1
-                    continue
-                
-                os.rename(file_path, new_path)
-                self.log(f"已重命名: {old_name} -> {new_name}")
-                
+            
+            for old_path, new_path in renamed_mapping.items():
                 for item in self.file_tree.get_children():
                     values = self.file_tree.item(item, "values")
-                    if values and len(values) >= 4 and values[3] == file_path:
-                        self.current_files.remove(file_path)
-                        self.current_files.append(new_path)
+                    if values and len(values) >= 4 and values[3] == old_path:
+                        if old_path in self.current_files:
+                            self.current_files.remove(old_path)
+                            self.current_files.append(new_path)
                         new_mod_time = datetime.fromtimestamp(os.path.getmtime(new_path)).strftime("%Y-%m-%d %H:%M:%S")
-                        self.file_tree.item(item, values=(new_name, values[1], values[2], new_path, new_mod_time))
+                        new_size = self.format_file_size(os.path.getsize(new_path))
+                        self.file_tree.item(item, values=(
+                            os.path.basename(new_path), 
+                            values[1], 
+                            new_size, 
+                            new_path, 
+                            new_mod_time
+                        ))
                         break
-                
-                success_count += 1
-            except Exception as e:
-                self.log(f"重命名失败: {file_path}, 错误: {str(e)}")
-                fail_count += 1
-        
-        self.update_status(f"重命名完成: 成功 {success_count}, 失败 {fail_count}")
-        messagebox.showinfo("重命名完成", f"成功重命名 {success_count} 个文件\n失败 {fail_count} 个文件")
-        window.destroy()
+            
+            self.update_status(f"重命名完成: 成功 {success_count}, 失败 {fail_count}")
+            self.log(f"重命名操作完成: 成功 {success_count}, 失败 {fail_count}")
+            
+            messagebox.showinfo("重命名完成", 
+                f"✅ 成功重命名 {success_count} 个文件\n❌ 失败 {fail_count} 个文件")
+            
+            window.destroy()
+            
+        except Exception as e:
+            self.log(f"执行重命名失败: {str(e)}")
+            messagebox.showerror("错误", f"执行重命名失败: {str(e)}")
     
     def process_data(self):
         table_files = [f for f in self.current_files if f.lower().endswith(('.csv', '.xls', '.xlsx'))]
